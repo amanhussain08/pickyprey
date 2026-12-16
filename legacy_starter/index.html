@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Smart Traffic System | Cockpit</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">AI</span><div><strong>SMART DRIVE</strong><small>ARTIFICIAL INTELLIGENCE · SOCIAL IoT</small></div></div>
+  <div class="top-status"><span class="live-dot"></span> SIMULATION ONLINE <span class="pill">ACADEMIC PROTOTYPE</span></div>
+</header>
+
+<main class="layout">
+  <section class="main-column">
+    <div class="section-heading"><div><span class="eyebrow">DRIVER VIEW</span><h1>Vehicle cockpit</h1></div><span class="muted">Modern digital instrument cluster</span></div>
+
+    <section class="cockpit">
+      <div class="windshield">
+        <div class="sky"></div><div class="distant-city"></div>
+        <div class="road"><div class="road-line"></div><div class="road-edge left"></div><div class="road-edge right"></div></div>
+        <div class="road-car car-one"></div><div class="road-car car-two"></div>
+        <div class="road-sign"><span id="windshieldSignal" class="signal-lamp green"></span><small>TRAFFIC</small></div>
+        <div class="view-label"><span class="camera-dot"></span> DRIVER WINDSHIELD VIEW <span class="sim-tag">SIMULATED SCENE</span></div>
+      </div>
+      <div class="dash-top"><span>◉ AIRBAG</span><span>SMART COCKPIT</span><span>12:48</span></div>
+      <div class="instrument-panel">
+        <div class="gauge">
+          <div class="gauge-title">POWER / RPM</div><div class="gauge-number" id="rpm">800</div><div class="gauge-unit">RPM × 1</div>
+          <div class="gauge-track"><div class="gauge-fill" id="rpmFill"></div></div>
+        </div>
+        <div class="center-display">
+          <div class="gear" id="gear">P</div>
+          <div class="speed"><span id="speed">0</span><small>km/h</small></div>
+          <div class="drive-state" id="driveState">VEHICLE PARKED</div>
+          <div class="mini-status"><span>● AI <b id="aiText">ON</b></span><span>● GPS <b>READY</b></span><span>● IoT <b>DEMO</b></span></div>
+        </div>
+        <div class="gauge right-gauge">
+          <div class="gauge-title">FUEL LEVEL</div><div class="fuel-number">78<span>%</span></div><div class="fuel-track"><i></i></div>
+          <div class="gauge-foot">RANGE EST. 420 KM</div>
+        </div>
+      </div>
+      <div class="steering-area">
+        <div class="steering-wheel" id="steeringWheel"><div class="wheel-inner"><div class="wheel-hub"><span class="vw-mark">V</span><span class="vw-mark lower">W</span></div></div><div class="wheel-spoke left-spoke"></div><div class="wheel-spoke right-spoke"></div><div class="wheel-bottom"></div></div>
+        <div class="wheel-caption">MULTIFUNCTION STEERING <span id="steerValue">0°</span></div>
+      </div>
+      <div class="dash-footer"><span>◉ SEATBELT</span><span>◉ LIGHTS AUTO</span><span>◉ PARK BRAKE</span><span class="simulation-note">ALL VEHICLE MOTION IS SIMULATED</span></div>
+    </section>
+
+    <section class="control-card">
+      <div class="card-title"><div><span class="eyebrow">MANUAL INPUT</span><h2>Driving controls</h2></div><span class="muted">Use controls to test the cockpit</span></div>
+      <div class="control-grid">
+        <button class="control primary" data-action="start">▶ Start</button>
+        <button class="control" data-action="accelerate">＋ Accelerate</button>
+        <button class="control warning" data-action="brake">▣ Brake</button>
+        <button class="control danger" data-action="stop">■ Stop</button>
+        <button class="control" data-action="left">↶ Steer left</button>
+        <button class="control" data-action="straight">↑ Straight</button>
+        <button class="control" data-action="right">↷ Steer right</button>
+        <button class="control" data-action="reverse">R Reverse</button>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="control-card">
+        <div class="card-title"><div><span class="eyebrow">VISION EVENTS</span><h2>AI safety test</h2></div></div>
+        <p class="help">Trigger sample events to demonstrate signal response and obstacle alerts. These are simulated inputs, not camera detections.</p>
+        <div class="event-row"><span>Traffic signal</span><div class="button-row"><button class="small red" data-signal="red">Red</button><button class="small amber" data-signal="yellow">Yellow</button><button class="small green" data-signal="green">Green</button></div></div>
+        <div class="event-row"><span>Road hazard</span><select id="hazardSelect"><option value="pedestrian">Pedestrian</option><option value="animal">Animal</option><option value="vehicle">Vehicle</option><option value="obstacle">Obstacle</option></select></div>
+        <button class="control danger full" id="hazardButton">Trigger hazard detection</button>
+        <label class="toggle-row"><span>Automatic braking simulation</span><input type="checkbox" id="autoBrake" checked></label>
+        <label class="toggle-row"><span>AI assistance</span><input type="checkbox" id="aiToggle" checked></label>
+      </div>
+      <div class="control-card">
+        <div class="card-title"><div><span class="eyebrow">SOCIAL IoT</span><h2>Connected vehicle alerts</h2></div><span class="iot-badge">V2V / V2I</span></div>
+        <div class="iot-message"><span class="iot-icon">⇄</span><div><b>Vehicle-to-Vehicle</b><small>Connected vehicles can share hazard and congestion messages.</small></div></div>
+        <div class="iot-message"><span class="iot-icon">⌁</span><div><b>Vehicle-to-Infrastructure</b><small>Smart signals and road infrastructure can publish status updates.</small></div></div>
+        <div class="event-log" id="eventLog">System ready. Waiting for events…</div>
+      </div>
+    </section>
+  </section>
+
+  <aside class="side-column">
+    <section class="control-card navigation-card">
+      <div class="card-title"><div><span class="eyebrow">GPS NAVIGATION</span><h2>Plan your journey</h2></div><span class="gps-badge">GPS DEMO</span></div>
+      <label class="field-label" for="destination">Enter destination</label>
+      <div class="destination-row"><input id="destination" placeholder="e.g. Bengaluru"><button id="navigateButton">Go</button></div>
+      <div id="map"></div>
+      <div class="route-summary"><div><small>DESTINATION</small><b id="destLabel">Not set</b></div><div><small>ESTIMATED TIME</small><b id="eta">—</b></div><div><small>DISTANCE</small><b id="distance">—</b></div></div>
+      <div class="route-status" id="routeStatus">Primary route · awaiting destination</div>
+      <button class="control full" id="congestionButton">⚠ Simulate heavy traffic</button>
+      <p class="fine-print">Map is illustrative. Route times and congestion events are simulated in this starter.</p>
+    </section>
+    <section class="control-card">
+      <div class="card-title"><div><span class="eyebrow">SYSTEM MONITOR</span><h2>Live status</h2></div></div>
+      <div class="status-list">
+        <div><span>Traffic signal</span><b id="signalStatus" class="status-green">GREEN</b></div>
+        <div><span>Obstacle</span><b id="hazardStatus">None</b></div>
+        <div><span>Route status</span><b id="routeStatusSmall">Primary</b></div>
+        <div><span>AI assistance</span><b id="aiStatus">Active</b></div>
+        <div><span>Vehicle speed</span><b id="speedStatus">0 km/h</b></div>
+      </div>
+    </section>
+    <section class="disclaimer"><b>Prototype safety notice</b><p>This academic interface is not an autonomous vehicle controller. Do not connect it to a real car. AI vision, GPS traffic and Social IoT require further integration and validation.</p></section>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

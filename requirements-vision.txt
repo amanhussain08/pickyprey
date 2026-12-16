@@ -1,0 +1,5 @@
+-r requirements.txt
+# optional: YOLO object detector (pedestrians, vehicles, animals) on the simulated camera frames.
+# The first run downloads yolov8n.pt (~6 MB). Without it the system still works: radar supplies object tracks
+# and OpenCV still recognises traffic signals.
+ultralytics>=8.0

@@ -1,0 +1,4 @@
+-r requirements.txt
+opencv-python>=4.8
+ultralytics>=8.0
+numpy>=1.24

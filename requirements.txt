@@ -1,0 +1,8 @@
+Flask>=3.0,<4.0
+numpy>=1.24
+# real computer vision (traffic-signal recognition) runs on the backend; the headless build has no GUI dependencies
+opencv-python-headless>=4.8
+# online routing / geocoding fallbacks (OSRM, Nominatim) - only used when SMARTDRIVE_ONLINE=1 (default) and reachable
+requests>=2.31
+# optional real MQTT bridge for the Social-IoT bus (set MQTT_HOST); the app runs fine without a broker
+paho-mqtt>=1.6

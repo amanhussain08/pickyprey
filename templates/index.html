@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SmartDrive AI - Social-IoT Smart Traffic System (simulation)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script type="importmap">{ "imports": { "three": "{{ url_for('static', filename='vendor/three.module.js') }}" } }</script>
+</head>
+<body data-demo-scale="{{ demo_scale }}">
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+
+<div id="stage">
+  <!-- ============================ cabin: roof, pillars, dashboard ============================ -->
+  <svg id="dash" viewBox="0 0 1600 900" preserveAspectRatio="none" overflow="visible">
+    <defs>
+      <linearGradient id="gDash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23262b"/><stop offset=".12" stop-color="#15171a"/><stop offset="1" stop-color="#070809"/></linearGradient>
+      <linearGradient id="gPillar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a0b0c"/><stop offset="1" stop-color="#1b1d20"/></linearGradient>
+      <linearGradient id="gPillarR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#0a0b0c"/><stop offset="1" stop-color="#1b1d20"/></linearGradient>
+      <linearGradient id="gHead" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101113"/><stop offset="1" stop-color="#26282c"/></linearGradient>
+      <linearGradient id="gMirror" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a4a5a"/><stop offset=".5" stop-color="#9fb3c4"/><stop offset="1" stop-color="#2d3a46"/></linearGradient>
+      <linearGradient id="gGlare" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <!-- roof header -->
+    <path d="M-3000 -1200 L4600 -1200 L4600 46 L1500 46 Q800 118 100 46 L-3000 46 Z" fill="url(#gHead)"/>
+    <!-- A pillars -->
+    <polygon points="-3000,-1200 210,-1200 70,640 -3000,640" fill="url(#gPillar)"/>
+    <polygon points="1390,-1200 4600,-1200 4600,640 1530,640" fill="url(#gPillarR)"/>
+    <line x1="210" y1="0" x2="70" y2="560" stroke="#34373c" stroke-width="2"/>
+    <line x1="1390" y1="0" x2="1530" y2="560" stroke="#34373c" stroke-width="2"/>
+    <!-- mirror -->
+    <rect x="788" y="40" width="24" height="26" fill="#0c0d0e"/>
+    <rect x="690" y="62" width="220" height="62" rx="26" fill="#0d0e10" stroke="#2c2f33" stroke-width="2"/>
+    <rect x="698" y="68" width="204" height="50" rx="22" fill="url(#gMirror)" opacity=".55"/>
+    <!-- dashboard top with driver binnacle hump -->
+    <path d="M-3000 900 L-3000 620 L-40 585 Q250 548 560 534 Q760 528 860 520 Q900 420 1010 408 L1250 408 Q1360 420 1400 520 Q1500 540 1640 566 L4600 600 L4600 900 Z" fill="url(#gDash)"/>
+    <path d="M-40 585 Q250 548 560 534 Q760 528 860 520 Q900 420 1010 408 L1250 408 Q1360 420 1400 520 Q1500 540 1640 566" fill="none" stroke="#3b3e44" stroke-width="2.5"/>
+    <path d="M-40 585 Q250 548 560 534 Q760 528 860 520 L860 560 Q500 568 -40 620 Z" fill="url(#gGlare)"/>
+    <!-- centre vents + trim under the infotainment -->
+    <g transform="translate(300,790)">
+      <rect x="0" y="0" width="540" height="22" rx="10" fill="#0a0b0c" stroke="#2c2f33"/>
+      <g stroke="#3a3d42" stroke-width="2"><line x1="14" y1="7" x2="526" y2="7"/><line x1="14" y1="11" x2="526" y2="11"/><line x1="14" y1="15" x2="526" y2="15"/></g>
+      <line x1="270" y1="2" x2="270" y2="20" stroke="#55585e" stroke-width="3"/>
+    </g>
+    <path d="M280 830 L860 830 L900 900 L260 900 Z" fill="#0b0c0d"/>
+    <rect x="395" y="850" width="320" height="8" rx="4" fill="#2a2d31"/>
+    <!-- binnacle hood lip -->
+    <path d="M905 450 Q930 418 1010 412 L1250 412 Q1330 418 1355 450 L1355 460 L905 460 Z" fill="#0a0b0c" opacity=".92"/>
+    <!-- right cowl / door trim hint -->
+    <path d="M1560 660 L1700 640 L1700 900 L1500 900 Z" fill="#101113"/>
+  </svg>
+
+  <!-- ============================ infotainment (centre screen) ============================ -->
+  <section id="infotainment" aria-label="Infotainment">
+    <div class="screen">
+      <nav class="tabs" id="tabs">
+        <button data-tab="nav" class="on">NAV</button><button data-tab="vision">AI VISION</button><button data-tab="v2x">V2X</button><button data-tab="sys">SYSTEM</button>
+        <span class="sim-tag">SIMULATION</span>
+      </nav>
+      <div class="panes">
+        <div class="pane on" id="pane-nav">
+          <div id="map"></div>
+          <div class="nav-card" id="navCard"><div class="arrow" id="navArrow">&#8593;</div><div><div id="navText">No active route</div><div id="navSub" class="sub">Open the control panel to set a destination</div></div></div>
+          <div class="nav-foot" id="navFoot"><span id="navEta">ETA --:--</span><span id="navRem">-- km</span><span id="navStatus">idle</span><button id="recenter" title="Re-centre map">&#9678;</button></div>
+          <div class="toast" id="navToast"></div>
+        </div>
+        <div class="pane" id="pane-vision">
+          <div class="vgrid">
+            <div><canvas id="camPreview" width="320" height="180"></canvas><div class="sub" id="camInfo">forward camera (simulated render) &rarr; backend OpenCV/YOLO</div></div>
+            <div class="vlist" id="detList"></div>
+          </div>
+          <div class="sigbox" id="sigBox"><span class="lamp" id="sigLamp"></span><div><div id="sigText">No signal ahead</div><div class="sub" id="sigSub"></div></div></div>
+        </div>
+        <div class="pane" id="pane-v2x"><div class="v2x-head"><span id="v2xStatus">bus: connecting</span><span id="v2xCounts"></span></div><div id="v2xFeed"></div></div>
+        <div class="pane" id="pane-sys"><table class="sys" id="sysTable"></table><div class="sub" id="sysNote"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ digital instrument cluster ============================ -->
+  <svg id="cluster" viewBox="0 0 400 190" width="400" height="190">
+    <defs>
+      <radialGradient id="cBg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#0c1320"/><stop offset="1" stop-color="#020306"/></radialGradient>
+      <linearGradient id="cGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".4" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect x="1" y="1" width="398" height="188" rx="16" fill="url(#cBg)" stroke="#2f3338" stroke-width="2"/>
+    <g id="cSpeed" transform="translate(98,92)"></g>
+    <g id="cRpm" transform="translate(302,92)"></g>
+    <!-- centre column -->
+    <g transform="translate(200,0)" text-anchor="middle" font-family="Helvetica, Arial, sans-serif">
+      <text id="cClock" x="0" y="20" fill="#8fa3b8" font-size="10">--:--</text>
+      <g id="cArrowG" transform="translate(0,52)"><circle r="21" fill="#0e2236" stroke="#2f9bff" stroke-width="1.5"/><path id="cArrow" d="M0 -13 L10 2 L4 2 L4 13 L-4 13 L-4 2 L-10 2 Z" fill="#fff"/></g>
+      <text id="cDist" x="0" y="92" fill="#fff" font-size="13" font-weight="700">--</text>
+      <text id="cRoad" x="0" y="104" fill="#8fa3b8" font-size="8.5">no route</text>
+      <text id="cGear" x="0" y="140" fill="#fff" font-size="28" font-weight="700">P</text>
+      <text id="cGearNum" x="0" y="151" fill="#7f94a8" font-size="8">&nbsp;</text>
+    </g>
+    <!-- indicators + telltales (top row) -->
+    <g id="tt" font-family="Helvetica, Arial, sans-serif" font-size="7.5" font-weight="700" text-anchor="middle">
+      <path id="ttL" d="M22 15 L34 8 L34 13 L44 13 L44 17 L34 17 L34 22 Z" fill="#16321c"/>
+      <path id="ttR" d="M378 15 L366 8 L366 13 L356 13 L356 17 L366 17 L366 22 Z" fill="#16321c"/>
+      <g id="ttBelt"><rect x="62" y="6" width="34" height="14" rx="3" fill="#2a0c0c"/><text x="79" y="16.5" fill="#ff6b6b">BELT</text></g>
+      <g id="ttLights"><rect x="100" y="6" width="38" height="14" rx="3" fill="#0f1a24"/><text x="119" y="16.5" fill="#3a5068">LIGHTS</text></g>
+      <g id="ttPark"><rect x="142" y="6" width="32" height="14" rx="3" fill="#2a0c0c"/><text x="158" y="16.5" fill="#ff6b6b">PARK</text></g>
+      <g id="ttFuel"><rect x="226" y="6" width="32" height="14" rx="3" fill="#2a210c"/><text x="242" y="16.5" fill="#6a5a2a">FUEL</text></g>
+      <g id="ttAi"><rect x="262" y="6" width="26" height="14" rx="3" fill="#0c2a1c"/><text x="275" y="16.5" fill="#3a6a50">AI</text></g>
+      <g id="ttAeb"><rect x="292" y="6" width="34" height="14" rx="3" fill="#0c1a2a"/><text x="309" y="16.5" fill="#3a5068">AEB</text></g>
+    </g>
+    <!-- fuel bar + odometer (bottom, partly hidden by the rim) -->
+    <g font-family="Helvetica, Arial, sans-serif" font-size="8" fill="#8fa3b8">
+      <rect x="150" y="166" width="100" height="5" rx="2.5" fill="#1a2330"/><rect id="cFuel" x="150" y="166" width="60" height="5" rx="2.5" fill="#2f9bff"/>
+      <text x="150" y="182">E</text><text x="245" y="182">F</text><text id="cOdo" x="200" y="183" text-anchor="middle">0.0 km</text>
+    </g>
+    <rect x="1" y="1" width="398" height="95" rx="16" fill="url(#cGlass)" pointer-events="none"/>
+  </svg>
+
+  <!-- ============================ steering wheel ============================ -->
+  <div id="wheelWrap">
+    <svg id="wheel" viewBox="-250 -250 500 500" width="500" height="500">
+      <defs>
+        <radialGradient id="wLeather" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#34363b"/><stop offset=".6" stop-color="#1d1f22"/><stop offset="1" stop-color="#0d0e10"/></radialGradient>
+        <linearGradient id="wSilver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6e9ee"/><stop offset=".45" stop-color="#8e949c"/><stop offset="1" stop-color="#d4d8de"/></linearGradient>
+        <linearGradient id="wSpoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2d31"/><stop offset="1" stop-color="#111214"/></linearGradient>
+        <radialGradient id="wHub" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#2f3135"/><stop offset="1" stop-color="#0d0e0f"/></radialGradient>
+        <pattern id="perf" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#1a1b1e"/><circle cx="2.5" cy="2.5" r="0.9" fill="#050506"/></pattern>
+        <clipPath id="wClip"><rect x="-260" y="-260" width="520" height="460"/></clipPath>
+      </defs>
+      <g clip-path="url(#wClip)">
+        <!-- rim (flat-bottom, leather) -->
+        <path d="M0 -236 A236 236 0 1 1 -0.01 -236 Z M0 -190 A190 190 0 1 0 0.01 -190 Z" fill="url(#wLeather)" fill-rule="evenodd" stroke="#050506" stroke-width="2"/>
+        <!-- perforated grip zones at 9 and 3 o'clock -->
+        <path d="M-226 -62 A236 236 0 0 0 -226 62 L-196 52 A190 190 0 0 1 -196 -52 Z" fill="url(#perf)" opacity=".9"/>
+        <path d="M226 -62 A236 236 0 0 1 226 62 L196 52 A190 190 0 0 0 196 -52 Z" fill="url(#perf)" opacity=".9"/>
+        <!-- stitching -->
+        <circle r="213" fill="none" stroke="#7b7f87" stroke-width="1.6" stroke-dasharray="4 5" opacity=".75"/>
+        <!-- top highlight + 12 o'clock marker -->
+        <path d="M-150 -196 A236 236 0 0 1 150 -196" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="10" stroke-linecap="round"/>
+        <rect x="-5" y="-236" width="10" height="46" fill="#c9302c" opacity=".9"/>
+        <!-- spokes -->
+        <path d="M-190 -16 L-96 -34 L-80 44 L-190 66 Z" fill="url(#wSpoke)" stroke="#050506" stroke-width="2"/>
+        <path d="M190 -16 L96 -34 L80 44 L190 66 Z" fill="url(#wSpoke)" stroke="#050506" stroke-width="2"/>
+        <path d="M-190 -16 L-96 -34 M-190 66 L-80 44" stroke="url(#wSilver)" stroke-width="5" fill="none"/>
+        <path d="M190 -16 L96 -34 M190 66 L80 44" stroke="url(#wSilver)" stroke-width="5" fill="none"/>
+        <!-- multifunction buttons -->
+        <g fill="#16181b" stroke="#6f747c" stroke-width="1.4">
+          <rect x="-172" y="-4" width="26" height="16" rx="4"/><rect x="-140" y="-8" width="26" height="16" rx="4"/>
+          <rect x="-170" y="18" width="24" height="16" rx="4"/><rect x="-139" y="14" width="24" height="16" rx="4"/>
+          <circle cx="-120" cy="-18" r="9"/>
+          <rect x="146" y="-4" width="26" height="16" rx="4"/><rect x="114" y="-8" width="26" height="16" rx="4"/>
+          <rect x="146" y="18" width="24" height="16" rx="4"/><rect x="115" y="14" width="24" height="16" rx="4"/>
+          <circle cx="120" cy="-18" r="9"/>
+        </g>
+        <g fill="#cfd5dd" font-family="Helvetica, Arial, sans-serif" font-size="9" font-weight="700" text-anchor="middle">
+          <text x="-159" y="8">&#9650;</text><text x="-127" y="4">&#9660;</text><text x="-158" y="30">&#9664;</text><text x="-127" y="26">OK</text>
+          <text x="159" y="8">+</text><text x="127" y="4">&minus;</text><text x="158" y="30">&#9742;</text><text x="127" y="26">&#9835;</text>
+        </g>
+        <!-- hub + lower sector -->
+        <path d="M-96 -34 Q0 -62 96 -34 L80 44 Q60 112 0 118 Q-60 112 -80 44 Z" fill="url(#wHub)" stroke="#050506" stroke-width="2"/>
+        <path d="M-80 44 Q-60 112 0 118 Q60 112 80 44" fill="none" stroke="url(#wSilver)" stroke-width="4"/>
+        <path d="M-70 70 Q0 96 70 70" fill="none" stroke="#050506" stroke-width="7" opacity=".7"/>
+        <!-- generic emblem (not a real brand logo) -->
+        <circle cx="0" cy="12" r="34" fill="#0a0b0c" stroke="url(#wSilver)" stroke-width="4"/>
+        <circle cx="0" cy="12" r="26" fill="none" stroke="#2f9bff" stroke-width="1.5" opacity=".8"/>
+        <text x="0" y="22" fill="#e6e9ee" font-family="Helvetica, Arial, sans-serif" font-size="25" font-weight="700" text-anchor="middle">SD</text>
+        <!-- sheen -->
+        <ellipse cx="-70" cy="-150" rx="90" ry="26" fill="#fff" opacity=".05" transform="rotate(-28 -70 -150)"/>
+      </g>
+    </svg>
+  </div>
+
+  <div id="banner" class="banner"><span id="bannerText"></span></div>
+  <div id="mode-tag">SIMULATION &middot; no real vehicle control</div>
+  <div id="kbd-hint">W/&uarr; accelerate &middot; S/&darr; brake &middot; A/D &larr;&rarr; steer &middot; Space emergency brake &middot; E start/stop &middot; 1-4 P R N D &middot; Q/R indicators &middot; L lights &middot; B belt &middot; T AI assist &middot; M AI drive &middot; H panel</div>
+</div>
+
+<!-- ================================================ operator control drawer ================================================ -->
+<button id="drawerBtn" title="Control panel (H)">&#9776; CONTROLS</button>
+<aside id="drawer">
+  <header><b>SmartDrive AI</b> <small>operator panel</small><button id="drawerClose">&times;</button></header>
+  <div class="scroll">
+    <details open><summary>Live dashboard</summary>
+      <table class="live" id="live"></table>
+    </details>
+
+    <details open><summary>Drive</summary>
+      <div class="row">
+        <button data-act="engine" id="bEngine">Start vehicle</button>
+        <button data-act="gear" data-v="P">P</button><button data-act="gear" data-v="R">R</button><button data-act="gear" data-v="N">N</button><button data-act="gear" data-v="D">D</button>
+      </div>
+      <div class="row">
+        <button data-hold="throttle" class="big go">ACCELERATE</button><button data-hold="brake" class="big stop">BRAKE</button>
+      </div>
+      <div class="row">
+        <button data-hold="left" class="big">&#9664; STEER LEFT</button><button data-hold="right" class="big">STEER RIGHT &#9654;</button>
+      </div>
+      <div class="row">
+        <button data-act="ind" data-v="-1">&#9664; Indicator</button><button data-act="ind" data-v="1">Indicator &#9654;</button>
+        <button data-act="lights" id="bLights">Headlights</button><button data-act="belt" id="bBelt">Seatbelt</button>
+      </div>
+    </details>
+
+    <details open><summary>AI systems</summary>
+      <label class="sw"><input type="checkbox" id="swAi" checked> AI assist (signals, hazards, distance keeping)</label>
+      <label class="sw"><input type="checkbox" id="swAuto" checked> Automatic emergency braking</label>
+      <label class="sw"><input type="checkbox" id="swDrive"> AI Drive (autopilot + navigation turns)</label>
+      <label class="sw"><input type="checkbox" id="swYolo" checked> Use YOLO object detection (if installed)</label>
+      <label class="sw"><input type="checkbox" id="swV2iReq" checked> V2I green-priority requests (AI Drive)</label>
+      <div class="row"><span>Cruise</span><input type="range" id="rngCruise" min="15" max="60" value="45"><b id="lblCruise">45 km/h</b></div>
+      <div class="row"><span>Traffic</span><input type="range" id="rngTraffic" min="0" max="40" value="22"><b id="lblTraffic">22</b></div>
+      <div class="row"><label class="sw"><input type="checkbox" id="swNight"> Night</label><label class="sw"><input type="checkbox" id="swAmbient" checked> Random hazards</label></div>
+    </details>
+
+    <details open><summary>Navigation (GPS + live re-routing)</summary>
+      <div class="row"><input id="dest" list="places" placeholder="Destination e.g. Bengaluru" value="Bengaluru"><datalist id="places"></datalist><button data-act="plan">Plan</button></div>
+      <div id="routes"></div>
+      <div class="row"><button data-act="navStart" id="bNavStart">Start navigation</button><button data-act="navStop">Stop</button><button data-act="navReset">Reset</button></div>
+      <label class="sw"><input type="checkbox" id="swAutoScn" checked> Auto-create heavy traffic ahead at ~45% of the trip</label>
+      <div class="row"><span>Time compression</span><input type="range" id="rngScale" min="1" max="200" value="40"><b id="lblScale">x40</b></div>
+      <div class="row"><button data-act="demo" class="big go">&#9654; One-click demo: Mysuru &rarr; Bengaluru</button></div>
+      <div class="sub">Route length is compressed: 1 simulated metre = <span id="scaleTxt">40</span> route metres, so the trip is watchable.</div>
+    </details>
+
+    <details><summary>Scenario lab</summary>
+      <div class="row wrap">
+        <button data-act="scn" data-v="ped">Pedestrian crossing</button><button data-act="scn" data-v="pedSudden">Sudden pedestrian</button>
+        <button data-act="scn" data-v="cow">Cow crossing</button><button data-act="scn" data-v="dog">Dog crossing</button>
+        <button data-act="scn" data-v="cones">Cones ahead</button><button data-act="scn" data-v="stalled">Stalled car</button>
+        <button data-act="scn" data-v="accident">Accident (V2V)</button><button data-act="scn" data-v="debris">Debris</button>
+        <button data-act="scn" data-v="redSoon">Signal &rarr; red in 2 s</button><button data-act="scn" data-v="red">Force red ahead</button>
+        <button data-act="scn" data-v="green">Force green ahead</button><button data-act="scn" data-v="clear">Clear hazards</button>
+      </div>
+      <div class="sub">Connected-fleet scenarios (backend, V2V):</div>
+      <div class="row wrap">
+        <button data-act="fleet" data-v="congestion">Heavy traffic ahead</button><button data-act="fleet" data-v="accident">Highway accident</button><button data-act="fleet" data-v="clear">Clear traffic</button>
+      </div>
+      <div class="row wrap"><button data-act="resetCar">Reset car position</button></div>
+    </details>
+
+    <details><summary>Sensor faults (safety test)</summary>
+      <label class="sw"><input type="checkbox" data-fault="radar"> Radar failure</label>
+      <label class="sw"><input type="checkbox" data-fault="camera"> Camera failure</label>
+      <label class="sw"><input type="checkbox" data-fault="v2x"> V2X link failure</label>
+      <div class="sub">With radar down the AI limps on the camera at reduced speed; with both down it performs a minimal-risk stop and asks you to take over.</div>
+    </details>
+    <div id="log"></div>
+  </div>
+</aside>
+
+<script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
